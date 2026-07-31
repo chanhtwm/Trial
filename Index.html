@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How dangerous is the escort?</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    /* 答對時的發光閃爍熱點 */
+    .hotspot {
+      position: absolute;
+      border: 3px dashed #ef4444;
+      background-color: rgba(239, 68, 68, 0.25);
+      display: none; /* 驗證成功後才顯示 */
+      pointer-events: none;
+      z-index: 10;
+      animation: pulse-glow 1.5s infinite;
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.5);
+    }
+    @keyframes pulse-glow {
+      0%, 100% { transform: scale(1); opacity: 0.8; }
+      50% { transform: scale(1.03); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col font-sans justify-between">
+
+  <!-- 頂部資訊欄 -->
+  <header class="bg-blue-700 border-b border-blue-600 py-4 px-6 shadow-md">
+    <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-blue-800 text-white p-2.5 rounded-lg shadow-md">
+          <i class="fa-solid fa-user-nurse text-xl"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight text-white">Spot the Hazards!</h1>
+          <p class="text-xs text-blue-100">Carefully observe the patient transfer. Trust your clinical instinct and uncover 4 hidden safety risks! (Free-text entry)</p>
+        </div>
+      </div>
+      
+      <!-- 右側控制與進度 -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-4 bg-blue-900/40 px-4 py-2 rounded-xl border border-blue-500/40">
+          <div class="text-center">
+            <span class="text-xs text-blue-200 block uppercase font-bold tracking-wider">Identified risks</span>
+            <span id="score-display" class="text-lg sm:text-xl font-mono font-bold text-emerald-300">0 / 4</span>
+          </div>
+          <div class="h-8 w-[1px] bg-blue-500/50"></div>
+          <div class="text-center">
+            <span class="text-xs text-blue-200 block uppercase font-bold tracking-wider">Time spent</span>
+            <span id="timer-display" class="text-lg sm:text-xl font-mono font-bold text-amber-300">00:00</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 遊戲主體 -->
+  <main class="max-w-6xl w-full mx-auto p-4 flex-grow flex flex-col lg:flex-row gap-6 items-stretch">
+    
+    <!-- 左側：遊戲圖片區 -->
+    <div class="flex-grow flex flex-col justify-center bg-white p-4 rounded-2xl border border-slate-200 shadow-md relative">
+      <div id="game-container" class="relative w-full max-w-[960px] mx-auto aspect-[16/9] bg-slate-900 rounded-xl overflow-hidden border border-slate-300 shadow-inner">
+        <!-- 圖片連結 -->
+        <img 
+          id="game-image" 
+          src="https://lh3.googleusercontent.com/d/1Uvn1biidfUyKvs6yJwcVzhGFArdlW7aI=w1366?authuser=0" 
+          alt="醫療場景" 
+          class="w-full h-full object-contain block"
+        >
+
+        <!-- 熱點區域 -->
+        <div id="hs-low-oxygen" class="hotspot" style="top: 2%; left: 1.5%; width: 24.5%; height: 57%; border-radius: 12px;"></div>
+        <div id="hs-disconnect" class="hotspot" style="top: 52%; left: 21%; width: 15%; height: 41%; border-radius: 12px;"></div>
+        <div id="hs-disorganized" class="hotspot" style="top: 54%; left: 48%; width: 26%; height: 40%; border-radius: 12px;"></div>
+        <div id="hs-no-battery" class="hotspot" style="top: 47%; left: 74%; width: 16%; height: 43%; border-radius: 12px;"></div>
+        <div id="hs-only-nurse" class="hotspot" style="top: 9%; left: 20%; width: 20%; height: 85%; border-radius: 16px;"></div>
+        <div id="hs-no-monitor" class="hotspot" style="top: 32%; left: 44%; width: 29%; height: 25%; border-radius: 16px;"></div>
+
+        <!-- 遊戲開始覆蓋畫面 -->
+        <div id="overlay" class="absolute inset-0 bg-white/95 flex flex-col items-center justify-center text-center p-6 z-20 transition-all duration-300 overflow-y-auto">
+          <div class="bg-blue-50 border border-blue-200 p-4 rounded-full mb-3 animate-pulse">
+            <i class="fa-solid fa-id-card text-blue-600 text-3xl"></i>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800 mb-1">Record</h2>
+          <p class="text-slate-500 mb-5 text-xs max-w-sm">Please input your basic information</p>
+          
+          <!-- 登錄表單 -->
+          <div class="w-full max-w-xs text-left space-y-3 mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-sm">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Full Name *</label>
+              <input type="text" id="input-name" placeholder="Input full name" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Ward *</label>
+              <input type="text" id="input-ward" placeholder="For example: CCU" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Employee No. *</label>
+              <input type="text" id="input-id" placeholder="For example: 123456" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+          </div>
+
+          <!-- 彈窗內的即時錯誤提示 -->
+          <p id="overlay-error" class="text-xs font-bold text-rose-500 mb-3 hidden"></p>
+
+          <div class="flex flex-col items-center gap-2">
+            <button id="start-btn" type="button" class="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-2.5 px-8 rounded-xl shadow-md transform active:scale-95 transition-all text-sm cursor-pointer">
+              Confirm and start <i class="fa-solid fa-magnifying-glass-chart ml-1"></i>
+            </button>
+            <button id="quick-start-btn" type="button" class="text-xs text-slate-400 hover:text-blue-600 underline py-1 transition-colors">
+              快速開始 (以訪客身分體驗)
+            </button>
+          </div>
+        </div>
+
+        <!-- 通關層 -->
+        <div id="win-screen" class="absolute inset-0 bg-white/95 hidden flex flex-col items-center justify-center text-center p-6 z-30 transition-all duration-300 overflow-y-auto">
+          <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-full mb-2 animate-bounce">
+            <i class="fa-solid fa-shield-heart text-emerald-600 text-3xl"></i>
+          </div>
+          <h2 class="text-xl font-extrabold text-emerald-600 mb-1">Risks identified！</h2>
+          <p class="text-slate-600 mb-3 text-xs">Result recorded!</p>
+          
+          <!-- 通關人員資訊面板 -->
+          <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl text-left text-[11px] space-y-1 w-full max-w-lg mb-4 shadow-sm">
+            <div class="text-slate-700 font-bold border-b border-slate-200 pb-1 mb-1 flex justify-between">
+              <span>Your report</span>
+              <span id="sheet-status" class="text-amber-600">正在同步至紀錄檔...</span>
+            </div>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-1">
+              <div><span class="text-slate-500">Name:</span> <span id="final-name" class="font-bold text-slate-800">-</span></div>
+              <div><span class="text-slate-500">Ward:</span> <span id="final-ward" class="font-bold text-slate-800">-</span></div>
+              <div><span class="text-slate-500">Employee No.:</span> <span id="final-id" class="font-bold text-slate-800">-</span></div>
+              <div><span class="text-slate-500">Time spent:</span> <span id="final-time" class="font-bold text-amber-600">-</span></div>
+            </div>
+          </div>
+
+          <!-- 揭示所有標準答案對照 -->
+          <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl text-left w-full max-w-lg mb-5 shadow-sm">
+            <h4 class="text-xs font-bold text-amber-600 border-b border-slate-200 pb-1.5 mb-2 flex items-center gap-1">
+              <i class="fa-solid fa-graduation-cap"></i> Six possible risks：
+            </h4>
+            <div id="solution-list" class="space-y-2 max-h-[180px] overflow-y-auto pr-1">
+            </div>
+          </div>
+
+          <button onclick="location.reload()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 px-6 rounded-lg transform active:scale-95 transition-all text-xs shadow-md">
+            Thanks for your participation! <i class="fa-solid fa-rotate-right ml-1"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右側：控制面板 -->
+    <div class="w-full lg:w-80 flex flex-col gap-4 flex-shrink-0 justify-between">
+      
+      <!-- 職員即時資訊面板 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-md text-xs text-slate-700">
+        <h4 class="font-bold text-blue-600 mb-2 flex items-center gap-1.5">
+          <i class="fa-solid fa-id-badge"></i> Staff information
+        </h4>
+        <div class="space-y-1 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+          <div class="flex justify-between">
+            <span class="text-slate-500">Name:</span>
+            <span id="display-name" class="font-bold text-slate-800">-</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Ward:</span>
+            <span id="display-ward" class="font-bold text-slate-800">-</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Employee No.:</span>
+            <span id="display-id" class="font-bold text-slate-800">-</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 自由填寫四個答案面板 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-md flex flex-col gap-3">
+        <label class="block text-xs font-bold text-slate-700 flex items-center gap-1.5">
+          <i class="fa-solid fa-clipboard-list text-blue-600"></i> Please input 4 risks：
+        </label>
+        
+        <div class="space-y-2.5">
+          <div>
+            <label class="text-[10px] text-slate-500 font-bold block mb-0.5">Risk 1</label>
+            <input type="text" id="ans-1" disabled placeholder="Enter..." class="ans-input w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400">
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-500 font-bold block mb-0.5">Risk 2</label>
+            <input type="text" id="ans-2" disabled placeholder="Enter..." class="ans-input w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400">
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-500 font-bold block mb-0.5">Risk 3</label>
+            <input type="text" id="ans-3" disabled placeholder="Enter..." class="ans-input w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400">
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-500 font-bold block mb-0.5">Risk 4</label>
+            <input type="text" id="ans-4" disabled placeholder="Enter..." class="ans-input w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400">
+          </div>
+        </div>
+
+        <button id="submit-btn" disabled class="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold py-2.5 rounded-xl transition-all active:scale-95 text-xs mt-2 flex items-center justify-center gap-1.5 shadow-md">
+          <i class="fa-solid fa-paper-plane"></i> Submit
+        </button>
+        <p id="feedback" class="text-[11px] font-bold min-h-[16px] text-center transition-all duration-300 opacity-0"></p>
+      </div>
+
+      <!-- 臨床診斷比對狀態 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-md flex-grow flex flex-col gap-2 min-h-[160px]">
+        <h3 class="font-bold text-slate-800 border-b border-slate-200 pb-1.5 flex items-center gap-1.5 text-xs">
+          <i class="fa-solid fa-clipboard-check text-emerald-600"></i> Risks you identified
+        </h3>
+        <div id="risk-list" class="space-y-1.5 flex-grow overflow-y-auto max-h-[180px] pr-1 text-[11px]">
+        </div>
+      </div>
+      
+    </div>
+  </main>
+
+  <!-- 頁腳 -->
+  <footer class="bg-white py-2.5 text-center text-xs text-slate-500 border-t border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 flex justify-between items-center">
+      <span>Spot the hazards</span>
+      <span class="flex items-center gap-1"><i class="fa-solid fa-heart-pulse text-rose-500"></i> Safe Escort Working Group</span>
+    </div>
+  </footer>
+
+  <script>
+    // ⚠️ 請將引號內的網址替換為你在 Apps Script 部署獲得的 Web App URL
+    const GOOGLE_SHEET_API_URL = "https://script.google.com/macros/s/AKfycbwG2gSHnffLzGgXz7pkiUoc3wAOpeDmbE9agyJhmQ7cPfBE4vSy3vIKRo8k-q2g1vZs/exec";
+
+    const risks = [
+      {
+        id: "low-oxygen",
+        name: "Low oxygen supply",
+        keywords: [
+          "low oxygen supply", "oxygen low", "pressure low", "empty", "oxygen", "gauge", "alarm","low O2","o2","low",
+          "氧氣不足", "壓力表", "沒氣", "低氧", "氧氣不夠", "氧氣量低", "壓力低", "氧氣低"
+        ],
+        elementId: "hs-low-oxygen",
+        found: false
+      },
+      {
+        id: "disconnect",
+        name: "Disconnected tubing",
+        keywords: [
+          "disconnect tubing", "disconnected", "tubing floor", "blue tube", "hose", "disconnect",
+          "管子斷開", "管路脫落", "呼吸管", "藍色管", "管子掉落", "斷開", "脫落", "掉地上", "藍色管子"
+        ],
+        elementId: "hs-disconnect",
+        found: false
+      },
+      {
+        id: "disorganized",
+        name: "Disorganized IV tubings",
+        keywords: [
+          "disorganized iv tubings", "tangled", "iv lines", "tubing mess", "wire mess", "disorganized", "iv tubings","IV lines",
+          "點滴管混亂", "管路雜亂", "管線混亂", "點滴線", "管路糾纏", "線路雜亂", "糾纏", "混亂"
+        ],
+        elementId: "hs-disorganized",
+        found: false
+      },
+      {
+        id: "no-battery",
+        name: "No battery of infusion pump",
+        keywords: [
+          "no battery of infusion pump", "no battery", "infusion pump", "pump power", "battery missing", "battery", "pump","equipment",
+          "輸液幫浦沒電池", "幫浦沒電池", "幫浦電池", "泵沒電池", "輸液泵", "沒電池", "缺少電池"
+        ],
+        elementId: "hs-no-battery",
+        found: false
+      },
+      {
+        id: "only-nurse",
+        name: "Only nurse escort",
+        keywords: [
+          "only nurse escort", "only nurse", "one nurse", "single escort", "no doctor", "nurse escort", "nurse",
+          "只有護士", "只有一名護士", "醫護不足", "護士送走", "單人護送", "沒有醫生", "一個人推"
+        ],
+        elementId: "hs-only-nurse",
+        found: false
+      },
+      {
+        id: "no-monitor",
+        name: "No physiological monitor",
+        keywords: [
+          "no physiological monitor", "no monitor", "vitals monitor", "no ecg", "monitor","physi mon",
+          "生理監視器", "沒有監視器", "沒監視器", "生命徵象監測", "缺少監護儀", "沒有螢幕", "缺少監視器"
+        ],
+        elementId: "hs-no-monitor",
+        found: false
+      }
+    ];
+
+    let score = 0;
+    let startTime;
+    let timerInterval;
+
+    let staffName = "";
+    let staffWard = "";
+    let staffID = "";
+
+    let finalAnswers = [];
+
+    // 安全初始化 AudioContext
+    let audioCtx = null;
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        
+        if (type === 'success') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+          osc.frequency.setValueAtTime(880.00, ctx.currentTime + 0.1);
+          gain.gain.setValueAtTime(0.1, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.3);
+        } else if (type === 'fail') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(180, ctx.currentTime);
+          osc.frequency.setValueAtTime(120, ctx.currentTime + 0.15);
+          gain.gain.setValueAtTime(0.15, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.35);
+        } else if (type === 'win') {
+          const chord = [523.25, 659.25, 783.99, 1046.50];
+          chord.forEach((f, index) => {
+            const o = ctx.createOscillator();
+            const g = ctx.createGain();
+            o.connect(g);
+            g.connect(ctx.destination);
+            o.type = 'sine';
+            o.frequency.setValueAtTime(f, ctx.currentTime + index * 0.08);
+            g.gain.setValueAtTime(0.06, ctx.currentTime + index * 0.08);
+            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
+            o.start(ctx.currentTime + index * 0.08);
+            o.stop(ctx.currentTime + 0.8);
+          });
+        }
+      } catch (e) {
+        console.warn("Audio Context Error:", e);
+      }
+    }
+
+    function initProgressDisplay() {
+      const riskList = document.getElementById('risk-list');
+      riskList.innerHTML = '';
+      for (let i = 1; i <= 4; i++) {
+        const div = document.createElement('div');
+        div.id = `report-item-${i}`;
+        div.className = "p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 transition-all duration-300";
+        div.innerHTML = `
+          <span class="w-4 h-4 rounded-full bg-slate-200 border border-slate-300 text-slate-500 flex items-center justify-center text-[9px] font-bold shrink-0">
+            ${i}
+          </span>
+          <span class="text-slate-400 italic">Waiting for your report</span>
+        `;
+        riskList.appendChild(div);
+      }
+    }
+
+    document.getElementById('start-btn').onclick = () => {
+      // 嘗試喚醒音效，即使失敗也不影響繼續執行
+      try {
+        const ctx = getAudioContext();
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume();
+        }
+      } catch (e) {}
+
+      staffName = document.getElementById('input-name').value.trim();
+      staffWard = document.getElementById('input-ward').value.trim();
+      staffID = document.getElementById('input-id').value.trim();
+
+      const overlayError = document.getElementById('overlay-error');
+
+      if (!staffName || !staffWard || !staffID) {
+        if (overlayError) {
+          overlayError.textContent = "✖ Please input your name, ward and employee No.！";
+          overlayError.classList.remove('hidden');
+        }
+        showFeedback("✖ Please input your name, ward and employee No.!", "text-rose-400");
+        playSound('fail');
+        return;
+      }
+
+      if (overlayError) overlayError.classList.add('hidden');
+
+      document.getElementById('display-name').textContent = staffName;
+      document.getElementById('display-ward').textContent = staffWard;
+      document.getElementById('display-id').textContent = staffID;
+
+      document.getElementById('overlay').classList.add('opacity-0', 'pointer-events-none');
+      setTimeout(() => document.getElementById('overlay').classList.add('hidden'), 300);
+      
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById(`ans-${i}`).disabled = false;
+      }
+      document.getElementById('submit-btn').disabled = false;
+      document.getElementById('ans-1').focus();
+      
+      startTime = Date.now();
+      timerInterval = setInterval(updateTimer, 1000);
+      initProgressDisplay();
+    };
+
+    document.getElementById('quick-start-btn').onclick = () => {
+      document.getElementById('input-name').value = "訪客 (Guest)";
+      document.getElementById('input-ward').value = "Demo Ward";
+      document.getElementById('input-id').value = "999999";
+      document.getElementById('start-btn').click();
+    };
+
+    function updateTimer() {
+      const sec = Math.floor((Date.now() - startTime) / 1000);
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = (sec % 60).toString().padStart(2, '0');
+      document.getElementById('timer-display').textContent = `${m}:${s}`;
+    }
+
+    async function checkAllAnswers() {
+      const submitBtn = document.getElementById('submit-btn');
+      submitBtn.disabled = true;
+
+      const answers = [
+        document.getElementById('ans-1').value.trim(),
+        document.getElementById('ans-2').value.trim(),
+        document.getElementById('ans-3').value.trim(),
+        document.getElementById('ans-4').value.trim()
+      ];
+
+      if (answers.some(ans => ans === "")) {
+        showFeedback("✖ 4 risks required！", "text-rose-600");
+        playSound('fail');
+        submitBtn.disabled = false;
+        return;
+      }
+
+      const uniqueAnswers = new Set(answers.map(a => a.toLowerCase()));
+      if (uniqueAnswers.size < 4) {
+        showFeedback("✖ Duplicated answers！", "text-rose-600");
+        playSound('fail');
+        submitBtn.disabled = false;
+        return;
+      }
+
+      risks.forEach(r => {
+        r.found = false;
+        document.getElementById(r.elementId).style.display = 'none';
+      });
+
+      finalAnswers = [];
+
+      for (let i = 0; i < 4; i++) {
+        const userInput = answers[i];
+        const lowerInput = userInput.toLowerCase();
+        
+        let matchedStandard = risks.find(r => !r.found && r.keywords.some(k => lowerInput.includes(k)));
+        
+        if (matchedStandard) {
+          matchedStandard.found = true;
+          document.getElementById(matchedStandard.elementId).style.display = 'block';
+          
+          finalAnswers.push({
+            type: "standard",
+            id: matchedStandard.id,
+            userInput: userInput,
+            displayName: matchedStandard.name
+          });
+        } else {
+          finalAnswers.push({
+            type: "custom",
+            id: `custom-${i+1}`,
+            userInput: userInput,
+            displayName: `Answer: "${userInput}"`
+          });
+        }
+      }
+
+      score = 4;
+      document.getElementById('score-display').textContent = `4 / 4`;
+      showFeedback("✔ Submitting report...", "text-blue-600");
+      
+      finalAnswers.forEach((ans, idx) => {
+        const listItem = document.getElementById(`report-item-${idx + 1}`);
+        if (ans.type === "standard") {
+          listItem.className = "p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2.5 transition-all duration-300";
+          listItem.innerHTML = `
+            <span class="w-4 h-4 rounded-full bg-emerald-500 border border-emerald-400 text-white flex items-center justify-center text-[9px] shrink-0">
+              <i class="fa-solid fa-check"></i>
+            </span>
+            <span class="text-xs text-emerald-900 font-bold">${ans.displayName}</span>
+          `;
+        } else {
+          listItem.className = "p-2.5 rounded-xl bg-blue-50 border border-blue-200 flex items-center gap-2.5 transition-all duration-300";
+          listItem.innerHTML = `
+            <span class="w-4 h-4 rounded-full bg-blue-500 border border-blue-400 text-white flex items-center justify-center text-[9px] shrink-0">
+              <i class="fa-solid fa-user-pen"></i>
+            </span>
+            <span class="text-xs text-blue-900 font-semibold">${ans.displayName}</span>
+          `;
+        }
+      });
+
+      clearInterval(timerInterval);
+      const timeStr = document.getElementById('timer-display').textContent;
+
+      revealStandardSolutions();
+
+      // 傳送資料至 Google Sheets
+      const sheetResult = await postToGoogleSheet({
+        name: staffName,
+        ward: staffWard,
+        id: staffID,
+        time: timeStr,
+        answers: answers
+      });
+
+      setTimeout(() => {
+        document.getElementById('final-name').textContent = staffName;
+        document.getElementById('final-ward').textContent = staffWard;
+        document.getElementById('final-id').textContent = staffID;
+        document.getElementById('final-time').textContent = timeStr;
+        
+        const statusEl = document.getElementById('sheet-status');
+        if (sheetResult.success && !sheetResult.mock) {
+          statusEl.textContent = "已成功紀錄至 Google Sheet！";
+          statusEl.className = "text-emerald-600 font-bold";
+        } else if (sheetResult.mock) {
+          statusEl.textContent = "未設定 Google Sheet API 網址 (純展示)";
+          statusEl.className = "text-amber-600 font-semibold";
+        } else {
+          statusEl.textContent = `紀錄失敗 (${sheetResult.error})`;
+          statusEl.className = "text-rose-600 font-semibold";
+        }
+
+        document.getElementById('win-screen').classList.remove('hidden');
+        playSound('win');
+      }, 800);
+    }
+
+    // 發送 POST 請求至 Apps Script
+    async function postToGoogleSheet(data) {
+      if (!GOOGLE_SHEET_API_URL || GOOGLE_SHEET_API_URL.includes("YOUR_GOOGLE_APPS_SCRIPT")) {
+        console.warn("未設定真正的 Google Apps Script URL，跳過遠端發送。");
+        return { success: true, mock: true };
+      }
+
+      try {
+        await fetch(GOOGLE_SHEET_API_URL, {
+          method: 'POST',
+          mode: 'no-cors', // 避免網域跨域 (CORS) 擋掉請求
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(data)
+        });
+        return { success: true, mock: false };
+      } catch (error) {
+        console.error("寫入 Google Sheets 失敗:", error);
+        return { success: false, error: error.message };
+      }
+    }
+
+    function revealStandardSolutions() {
+      const solutionList = document.getElementById('solution-list');
+      solutionList.innerHTML = '';
+
+      risks.forEach(risk => {
+        const wasFound = finalAnswers.some(ans => ans.type === "standard" && ans.id === risk.id);
+        
+        const div = document.createElement('div');
+        div.className = "flex items-start gap-2 text-xs border-b border-slate-200 pb-2";
+        div.innerHTML = `
+          <div class="mt-0.5 text-[10px]">
+            ${wasFound 
+              ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold shrink-0"><i class="fa-solid fa-check"></i> Bingo!</span>' 
+              : '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-500 border border-slate-300 shrink-0"><i class="fa-regular fa-eye-slash"></i> Risk</span>'
+            }
+          </div>
+          <div class="flex-grow">
+            <span class="font-bold text-slate-800">${risk.name}</span>
+            <p class="text-[10px] text-slate-500 mt-0.5">Keywords: ${risk.keywords.slice(0, 5).join(', ')} ...</p>
+          </div>
+        `;
+        solutionList.appendChild(div);
+      });
+    }
+
+    function showFeedback(text, colorClass) {
+      const feedback = document.getElementById('feedback');
+      feedback.textContent = text;
+      feedback.className = `text-[11px] font-bold min-h-[16px] text-center transition-all duration-300 opacity-100 ${colorClass}`;
+      setTimeout(() => {
+        feedback.classList.add('opacity-0');
+      }, 4000);
+    }
+
+    document.getElementById('submit-btn').onclick = checkAllAnswers;
+
+    window.onload = () => {
+      initProgressDisplay();
+    };
+  </script>
+</body>
+</html>
